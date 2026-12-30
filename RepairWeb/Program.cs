@@ -34,6 +34,7 @@ namespace RepairWeb
                 })
                 .AddEntityFrameworkStores<ApplicationDbContext>();
             builder.Services.AddRazorPages();
+            builder.Services.AddControllers();
             builder.Services.Configure<IdentityOptions>(options => options.User.AllowedUserNameCharacters =
                 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._@+ ");
 
@@ -65,10 +66,11 @@ namespace RepairWeb
 
             app.UseRouting();
 
+            app.UseAuthentication();
             app.UseAuthorization();
 
             app.MapRazorPages();
-            app.UseEndpoints(endpoints => { endpoints.MapControllers(); });
+            app.MapControllers();
 
             app.Run();
         }

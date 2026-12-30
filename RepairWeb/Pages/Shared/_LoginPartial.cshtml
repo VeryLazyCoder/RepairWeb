@@ -8,8 +8,8 @@
     {
         var user = await UserManager.GetUserAsync(User);
         var fullName = user?.FullName ?? "User";
-        var profileImageUrl = user?.ProfileImageURL == "" ? "/images/defaultUser.png" :
-        user?.ProfileImageURL;
+        var profileImageUrl = string.IsNullOrEmpty(user?.ProfileImageURL) ? "/images/defaultUser.png" :
+        user.ProfileImageURL;
         if (User.HasClaim(Claims.UserRole, "клиент"))
         {
             <partial name="_ClientNotificationAvatar" />

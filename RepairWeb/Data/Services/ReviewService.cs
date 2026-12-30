@@ -5,7 +5,7 @@ namespace RepairWeb.Data.Services
 {
     public class ReviewService
     {
-        private ApplicationDbContext _context;
+        private readonly ApplicationDbContext _context;
 
         public ReviewService(ApplicationDbContext context)
         {
@@ -14,7 +14,14 @@ namespace RepairWeb.Data.Services
 
         public async Task CreateReview(Request request, int rating, string comment)
         {
-            var review = new Review()
+            var existingRatings = await _context.Reviews
+                .Where(r => r.ExecutorId == request.ExecutorId)
+                .Select(r => r.Rating)
+                .ToListAsync();
+
+            existingRatings.Add(rating);
+
+            var review = new Review
             {
                 Comment = comment,
                 Rating = rating,
@@ -23,12 +30,8 @@ namespace RepairWeb.Data.Services
                 ReviewDate = DateOnly.FromDateTime(DateTime.Now),
             };
 
-            await _context.Reviews
-                .AddAsync(review);
-
-            request.Executor.Reviews.Add(review);
-            request.Executor.AverageRating = (float)request.Executor.Reviews
-                .Average(r => r.Rating);
+            await _context.Reviews.AddAsync(review);
+            request.Executor.AverageRating = (float)existingRatings.Average();
 
             await _context.SaveChangesAsync();
         }

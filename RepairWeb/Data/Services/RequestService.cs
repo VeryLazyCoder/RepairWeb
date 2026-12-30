@@ -43,14 +43,18 @@ namespace RepairWeb.Data.Services
             return request.Id.ToString();
         }
 
-        public async Task<ClientRequestViewModel> GetClientsRequestModel(string id)
+        public async Task<ClientRequestViewModel?> GetClientsRequestModel(string id, string clientId)
         {
-            var request = await _context.Requests.Where(x => x.Id.ToString() == id)
-                .Include(r => r.Executor)
-                    .SingleOrDefaultAsync();
-            if (request == default)
+            if (!Guid.TryParse(id, out var requestId))
                 return null;
-            
+
+            var request = await _context.Requests
+                .Where(x => x.Id == requestId && x.ClientId == clientId)
+                .Include(r => r.Executor)
+                .SingleOrDefaultAsync();
+            if (request == null)
+                return null;
+
             var result = new ClientRequestViewModel
             {
                 SerialNumber = request.SerialNumber,
@@ -65,7 +69,7 @@ namespace RepairWeb.Data.Services
                 ExecutorAvatarPath = "/images/defaultUser.png",
             };
 
-            if (request.ExecutorId != null)
+            if (request.ExecutorId != null && request.Executor != null)
             {
                 var executorAvatarPath = (await _userManager.FindByIdAsync(request.ExecutorId))
                     ?.ProfileImageURL;
@@ -78,27 +82,37 @@ namespace RepairWeb.Data.Services
             return result;
         }
 
-        public async Task<Request?> GetRequest(string id)
+        public async Task<Request?> GetRequest(string id, string clientId)
         {
+            if (!Guid.TryParse(id, out var requestId))
+                return null;
+
             return await _context.Requests
-                .Where(r => r.Id.ToString() == id)
+                .Where(r => r.Id == requestId && r.ClientId == clientId)
                 .Include(r => r.Executor)
+                .Include(r => r.Review)
                 .FirstOrDefaultAsync();
         }
 
-        public async Task UpdateRequest(ClientRequestViewModel model, string id)
+        public async Task UpdateRequest(ClientRequestViewModel model, string id, string clientId)
         {
+            if (!Guid.TryParse(id, out var requestId))
+                return;
+
             await _context.Requests
-                .Where(r => r.Id.ToString() == id)
+                .Where(r => r.Id == requestId && r.ClientId == clientId)
                 .ExecuteUpdateAsync(req =>
                     req.SetProperty(p => p.ProblemDescription, model.ProblemDescription)
                         .SetProperty(p => p.SerialNumber, model.SerialNumber));
         }
 
-        public async Task DeleteRequest(string id)
+        public async Task DeleteRequest(string id, string clientId)
         {
+            if (!Guid.TryParse(id, out var requestId))
+                return;
+
             await _context.Requests
-                .Where(r => r.Id.ToString() == id)
+                .Where(r => r.Id == requestId && r.ClientId == clientId)
                 .ExecuteDeleteAsync();
         }
     }

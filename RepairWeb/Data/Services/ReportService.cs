@@ -1,5 +1,4 @@
-﻿using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using RepairWeb.Data.Models;
 
 namespace RepairWeb.Data.Services
@@ -7,34 +6,48 @@ namespace RepairWeb.Data.Services
     public class ReportService
     {
         private readonly ApplicationDbContext _context;
-        private readonly UserManager<ApplicationUser> _userManager;
 
-        public ReportService(ApplicationDbContext context, UserManager<ApplicationUser> userManager)
+        public ReportService(ApplicationDbContext context)
         {
             _context = context;
-            _userManager = userManager;
         }
 
-
-        public async Task<ExecutorReportViewModel?> GetReport(string id)
+        public async Task<ExecutorReportViewModel?> GetReport(string id, string executorId)
         {
-            return await _context.Reports
-                .Where(r => r.Id.ToString() == id)
-                .Include(r => r.Request)
-                .Select(r => new ExecutorReportViewModel()
+            if (!Guid.TryParse(id, out var reportId))
+                return null;
+
+            var data = await _context.Reports
+                .Where(r => r.Id == reportId && r.ExecutorId == executorId)
+                .Select(r => new
                 {
-                    Id = r.Id.ToString(),
-                    TimeSpent = r.TimeSpent,
-                    Equipment = r.Request.Equipment,
-                    SerialNumber = r.Request.SerialNumber,
+                    r.Id,
+                    r.DurationDays,
+                    r.DurationTime,
+                    r.Request.Equipment,
+                    r.Request.SerialNumber
                 })
                 .FirstOrDefaultAsync();
+
+            if (data == null)
+                return null;
+
+            return new ExecutorReportViewModel
+            {
+                Id = data.Id.ToString(),
+                TimeSpent = new TimeSpan(data.DurationDays, data.DurationTime.Hours, data.DurationTime.Minutes, data.DurationTime.Seconds),
+                Equipment = data.Equipment,
+                SerialNumber = data.SerialNumber,
+            };
         }
 
-        public async Task UpdateReport(ExecutorReportViewModel report)
+        public async Task UpdateReport(ExecutorReportViewModel report, string executorId)
         {
+            if (!Guid.TryParse(report.Id, out var reportId))
+                return;
+
             await _context.Reports
-                .Where(r => r.Id.ToString() == report.Id)
+                .Where(r => r.Id == reportId && r.ExecutorId == executorId)
                 .ExecuteUpdateAsync(r =>
                     r.SetProperty(p => p.Comments, report.Comment)
                         .SetProperty(p => p.Cost, report.Cost));
@@ -42,23 +55,38 @@ namespace RepairWeb.Data.Services
 
         public async Task<List<AdminReportModel>> GetReports()
         {
-            return await _context.Reports
-                .Include(r => r.Request)
-                .ThenInclude(r => r.Executor)
-                .Select(r => new AdminReportModel()
+            var reports = await _context.Reports
+                .Select(r => new
                 {
-                    FulfillDate = r.Request.FulfillDate,
-                    Equipment = r.Request.Equipment,
-                    ExecutorComment = r.Comments,
-                    Cost = r.Cost,
-                    TimeSpent = r.TimeSpent,
-                    ClientsDescription = r.Request.ProblemDescription,
+                    r.Request.FulfillDate,
+                    r.Request.Equipment,
+                    r.Comments,
+                    r.Cost,
+                    r.DurationDays,
+                    r.DurationTime,
+                    r.Request.ProblemDescription,
                     ExecutorName = r.Request.Executor.Name,
-                    ClientName = _userManager.Users
-                        .Where(u => u.Id == r.Request.ClientId)
-                        .FirstOrDefault().FullName
+                    r.Request.ClientId
                 })
                 .ToListAsync();
+
+            var clientIds = reports.Select(r => r.ClientId).Distinct().ToList();
+            var clientNames = await _context.Users
+                .Where(u => clientIds.Contains(u.Id))
+                .Select(u => new { u.Id, u.FullName })
+                .ToDictionaryAsync(u => u.Id, u => u.FullName);
+
+            return reports.Select(r => new AdminReportModel
+            {
+                FulfillDate = r.FulfillDate,
+                Equipment = r.Equipment,
+                ExecutorComment = r.Comments,
+                Cost = r.Cost,
+                TimeSpent = new TimeSpan(r.DurationDays, r.DurationTime.Hours, r.DurationTime.Minutes, r.DurationTime.Seconds),
+                ClientsDescription = r.ProblemDescription,
+                ExecutorName = r.ExecutorName,
+                ClientName = clientNames.GetValueOrDefault(r.ClientId) ?? "Неизвестный клиент"
+            }).ToList();
         }
     }
 }

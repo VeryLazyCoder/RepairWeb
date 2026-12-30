@@ -12,25 +12,29 @@ namespace RepairWeb.Pages.Repair
     [Authorize(Policies.IsExecutor)]
     public class ExecutorModel : PageModel
     {
-        public List<ExecutorRequestSummary> Requests { get; set; }
+        public List<ExecutorRequestSummary> Requests { get; set; } = new();
         private readonly ExecutorRequestService _service;
         private readonly UserManager<ApplicationUser> _userManager;
+
         public ExecutorModel(ExecutorRequestService service, UserManager<ApplicationUser> userManager)
         {
             _service = service;
             _userManager = userManager;
         }
 
-        public async Task OnGetAsync()
+        public async Task<IActionResult> OnGetAsync()
         {
             var user = await _userManager.GetUserAsync(User);
+            if (user == null)
+                return Challenge();
 
             Requests = await _service.GetRequestsSummary(user.Id);
+            return Page();
         }
 
         public string GetButtonText(string status)
         {
-            return status == RequestStatus.Init ? "Приступить к ремонту" : "продолжить ремонт";
+            return status == RequestStatus.Init ? "РџСЂРёСЃС‚СѓРїРёС‚СЊ Рє СЂРµРјРѕРЅС‚Сѓ" : "РїСЂРѕРґРѕР»Р¶РёС‚СЊ СЂРµРјРѕРЅС‚";
         }
     }
 }

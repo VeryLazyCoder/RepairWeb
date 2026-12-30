@@ -2,10 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 #nullable disable
 
-using System;
 using System.ComponentModel.DataAnnotations;
-using System.Text.Encodings.Web;
-using System.Threading.Tasks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -15,15 +12,24 @@ namespace RepairWeb.Areas.Identity.Pages.Account.Manage
 {
     public class IndexModel : PageModel
     {
+        private const long MaxImageSizeBytes = 5 * 1024 * 1024;
+        private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ".jpg", ".jpeg", ".png", ".webp", ".gif"
+        };
+
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly SignInManager<ApplicationUser> _signInManager;
+        private readonly IWebHostEnvironment _environment;
 
         public IndexModel(
             UserManager<ApplicationUser> userManager,
-            SignInManager<ApplicationUser> signInManager)
+            SignInManager<ApplicationUser> signInManager,
+            IWebHostEnvironment environment)
         {
             _userManager = userManager;
             _signInManager = signInManager;
+            _environment = environment;
         }
 
         public string Username { get; set; }
@@ -31,7 +37,6 @@ namespace RepairWeb.Areas.Identity.Pages.Account.Manage
         [TempData]
         public string StatusMessage { get; set; }
 
-        
         [BindProperty]
         public InputModel Input { get; set; }
 
@@ -97,21 +102,29 @@ namespace RepairWeb.Areas.Identity.Pages.Account.Manage
 
             if (Input.ProfileImage != null && Input.ProfileImage.Length > 0)
             {
-                var fileName = Path.GetFileName(Input.ProfileImage.FileName);
-                var uniqueFileName = Guid.NewGuid() + "_" + fileName;
+                var extension = Path.GetExtension(Input.ProfileImage.FileName);
+                if (Input.ProfileImage.Length > MaxImageSizeBytes ||
+                    string.IsNullOrEmpty(extension) ||
+                    !AllowedExtensions.Contains(extension))
+                {
+                    StatusMessage = "Ошибка: допускаются только изображения (jpg, jpeg, png, webp, gif) размером до 5 МБ.";
+                    return RedirectToPage();
+                }
 
-                var uploadsFolder = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot/images");
+                var uniqueFileName = $"{Guid.NewGuid()}{extension.ToLowerInvariant()}";
+                var uploadsFolder = Path.Combine(_environment.WebRootPath, "images");
+                Directory.CreateDirectory(uploadsFolder);
+
                 var filePath = Path.Combine(uploadsFolder, uniqueFileName);
-
                 await using (var fileStream = new FileStream(filePath, FileMode.Create))
                 {
                     await Input.ProfileImage.CopyToAsync(fileStream);
                 }
 
-                
                 user.ProfileImageURL = "/images/" + uniqueFileName;
                 await _userManager.UpdateAsync(user);
             }
+
             await _signInManager.RefreshSignInAsync(user);
             StatusMessage = "Your profile has been updated";
             return RedirectToPage();

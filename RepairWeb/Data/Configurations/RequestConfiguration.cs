@@ -23,10 +23,6 @@ namespace RepairWeb.Data.Configurations
 
             builder.HasOne(r => r.Report)
                 .WithOne(rep => rep.Request);
-
-            builder.HasOne(r => r.Review)
-                .WithOne(rev => rev.Request)
-                .HasForeignKey<Request>(r => r.ReviewId);
         }
     }
 }

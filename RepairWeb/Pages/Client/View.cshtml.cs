@@ -1,9 +1,8 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using RepairWeb.Authorization;
-using RepairWeb.Data;
 using RepairWeb.Data.Models;
 using RepairWeb.Data.Services;
 
@@ -14,8 +13,7 @@ namespace RepairWeb.Pages.Client
     {
         [BindProperty]
         public ClientRequestViewModel Request { get; set; }
-        public string ExecutorAvatarPath { get; private set; }
-        private RequestService _requestService;
+        private readonly RequestService _requestService;
 
         public ViewModel(RequestService requestService)
         {
@@ -24,7 +22,11 @@ namespace RepairWeb.Pages.Client
 
         public async Task<IActionResult> OnGetAsync(string id)
         {
-            Request = await _requestService.GetClientsRequestModel(id);
+            var clientId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(clientId))
+                return Challenge();
+
+            Request = await _requestService.GetClientsRequestModel(id, clientId);
 
             if (Request == null)
                 return NotFound();
@@ -34,14 +36,22 @@ namespace RepairWeb.Pages.Client
 
         public async Task<IActionResult> OnPostDelete(string id)
         {
-            await _requestService.DeleteRequest(id);
+            var clientId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(clientId))
+                return Challenge();
+
+            await _requestService.DeleteRequest(id, clientId);
 
             return RedirectToPage("/Repair/Client");
         }
 
         public async Task<IActionResult> OnPost(string id)
         {
-            await _requestService.UpdateRequest(Request, id);
+            var clientId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(clientId))
+                return Challenge();
+
+            await _requestService.UpdateRequest(Request, id, clientId);
 
             return RedirectToPage("/Repair/Client");
         }

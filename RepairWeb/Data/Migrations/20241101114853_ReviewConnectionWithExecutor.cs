@@ -13,14 +13,14 @@ namespace RepairWeb.Data.Migrations
         {
             migrationBuilder.AddColumn<string>(
                 name: "ExecutorId",
-                table: "Review",
+                table: "Reviews",
                 type: "nvarchar(450)",
                 nullable: false,
                 defaultValue: "");
 
             migrationBuilder.AddColumn<DateOnly>(
                 name: "ReviewDate",
-                table: "Review",
+                table: "Reviews",
                 type: "date",
                 nullable: false,
                 defaultValue: new DateOnly(1, 1, 1));
@@ -34,12 +34,12 @@ namespace RepairWeb.Data.Migrations
 
             migrationBuilder.CreateIndex(
                 name: "IX_Reviews_ExecutorId",
-                table: "Review",
+                table: "Reviews",
                 column: "ExecutorId");
 
             migrationBuilder.AddForeignKey(
                 name: "FK_Reviews_Executors_ExecutorId",
-                table: "Review",
+                table: "Reviews",
                 column: "ExecutorId",
                 principalTable: "Executors",
                 principalColumn: "Id",

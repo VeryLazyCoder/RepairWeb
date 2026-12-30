@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -13,7 +14,7 @@ namespace RepairWeb.Pages.Executor
         [BindProperty]
         public ExecutorReportViewModel Report { get; set; }
 
-        private ReportService _service;
+        private readonly ReportService _service;
 
         public ReportModel(ReportService service)
         {
@@ -22,7 +23,11 @@ namespace RepairWeb.Pages.Executor
 
         public async Task<IActionResult> OnGet(string id)
         {
-            var report = await _service.GetReport(id);
+            var executorId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(executorId))
+                return Challenge();
+
+            var report = await _service.GetReport(id, executorId);
 
             if (report == null)
                 return NotFound();
@@ -33,9 +38,13 @@ namespace RepairWeb.Pages.Executor
 
         public async Task<IActionResult> OnPost(string id)
         {
+            var executorId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(executorId))
+                return Challenge();
+
             Report.Id = id;
 
-            await _service.UpdateReport(Report);
+            await _service.UpdateReport(Report, executorId);
 
             return RedirectToPage("/Repair/Executor");
         }

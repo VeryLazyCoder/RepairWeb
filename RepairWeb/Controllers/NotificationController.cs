@@ -1,8 +1,11 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using RepairWeb.Data.Services;
 
 namespace RepairWeb.Controllers
 {
+    [Authorize]
     [ApiController]
     [Route("api/[controller]")]
     public class NotificationController : Controller
@@ -17,7 +20,11 @@ namespace RepairWeb.Controllers
         [HttpPost("MarkAsRead/{id}")]
         public async Task<IActionResult> MarkAsRead(string id)
         {
-            await _notificationService.MarkNotificationAsRead(id);
+            var clientId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(clientId))
+                return Unauthorized();
+
+            await _notificationService.MarkNotificationAsRead(id, clientId);
 
             return Ok();
         }
